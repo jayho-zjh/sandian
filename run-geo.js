@@ -46,8 +46,8 @@ async function amapTrack(host,raw){
  batch.forEach((j,k)=>{path[j]=converted[k]});
  }
  if(!host.isConnected)return;
- const map=new A.Map(host,{viewMode:'2D',mapStyle:'amap://styles/dark',center:path[0]});
- const line=new A.Polyline({path,strokeColor:'#f4b657',strokeWeight:4});
+ const map=new A.Map(host,{viewMode:'2D',mapStyle:'amap://styles/fresh',center:path[0]});
+ const line=new A.Polyline({path,strokeColor:'#c74429',strokeWeight:4});
  map.add(line);
  for(const [i,label] of [[0,'起'],[path.length-1,'终']])map.add(new A.Marker({position:path[i],content:'<span style="background:#29352e;color:white;border-radius:10px;padding:2px 5px">'+label+'</span>'}));
  const preview=host.id==='amapPreview',mobile=host.clientWidth<=720;

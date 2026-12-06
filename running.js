@@ -44,7 +44,7 @@ function projectedPath(points){
  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
  for(const [x,y] of coords){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
  const mobile=w<=720,wide=mobile?.77:.43,tall=mobile?.34:.58;
- const scale=Math.min(w*wide/Math.max(x1-x0,1e-8),h*tall/Math.max(y1-y0,1e-8));
+ const scale=Math.min(256*2**16,w*wide/Math.max(x1-x0,1e-8),h*tall/Math.max(y1-y0,1e-8));
  const left=(x1+x0)/2-w*(mobile?.54:.72)/scale,top=(y1+y0)/2-h*(mobile?.62:.46)/scale;
  const tiles=document.createElementNS(ns,'g');tiles.setAttribute('class','basemap');
  const layers=localMapLayers(w,h,scale,left,top);
@@ -55,14 +55,28 @@ function projectedPath(points){
  for(let y=Math.max(0,Math.floor(top*n));y<=Math.min(n-1,Math.floor((top+h/scale)*n));y++){
  layers.push({src:'https://tile.openstreetmap.org/'+z+'/'+((x%n+n)%n)+'/'+y+'.png',x:(x/n-left)*scale,y:(y/n-top)*scale,side});
  }}
- tiles.style.filter='grayscale(1) invert(.9) brightness(.75)';
  }
  for(const tile of layers){
  const image=document.createElementNS(ns,'image');
  for(const [k,v] of Object.entries({x:tile.x,y:tile.y,width:tile.side+.3,height:tile.side+.3,href:tile.src}))image.setAttribute(k,v);
  tiles.append(image);
  }
- getRunEl('mapCredit').textContent=offline?'OpenFreeMap · OpenMapTiles · © OpenStreetMap':layers.length?'© OpenStreetMap':'该区域暂无离线底图';
+ if(offline){
+  const placed=[],names=new Set(),zoom=Math.log2(scale/256);
+  for(const [wx,wy,name,minZoom] of window.runLabels||[]){
+   if(zoom<minZoom || names.has(name))continue;
+   const x=(wx-left)*scale,y=(wy-top)*scale;
+   if(x<w*(mobile?.06:.40)||x>w-38||y<h*(mobile?.35:.10)||y>h*.79)continue;
+   const half=name.length*6+9;
+   if(placed.some(p=>Math.abs(x-p.x)<p.half+half+24 && Math.abs(y-p.y)<42))continue;
+   const label=document.createElementNS(ns,'text');
+   label.setAttribute('x',x);label.setAttribute('y',y);label.setAttribute('class','hero-place');
+   label.textContent=name;tiles.append(label);placed.push({x,y,half});names.add(name);
+  }
+ }
+ const credit=getRunEl('mapCredit');
+ if(layers.length)credit.innerHTML=(offline?'<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · ':'')+'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
+ else credit.textContent='该区域暂无离线底图';
  svg.insertBefore(tiles,route);
  return coords.map(([x,y],i)=>(i?'L':'M')+((x-left)*scale).toFixed(2)+' '+((y-top)*scale).toFixed(2)).join(' ');
 }
@@ -79,7 +93,9 @@ function renderRuns(){
  const inMonth=runs.filter(r=>r.date.startsWith(month));
  const run=inMonth.find(r=>r.id===selected)||inMonth.filter(r=>r.points?.length>1||r.path).at(-1)||inMonth.at(-1)||runs.filter(r=>r.date.slice(0,7)<month).at(-1);
  selected=run?.id||'';
- getRunEl('headline').textContent='本月跑了 '+new Set(inMonth.map(r=>r.date.slice(0,10))).size+' 天';
+ const days=document.createElement('em');
+ days.textContent=new Set(inMonth.map(r=>r.date.slice(0,10))).size;
+ getRunEl('headline').replaceChildren('本月跑了 ',days,' 天');
  const stats=[[inMonth.reduce((s,r)=>s+(r.km??0),0).toFixed(1)+' km','本月里程'],[inMonth.length+' 次','跑步次数'],[data?(data.ability??'—'):'45.2','当前跑力指数'],[data?clockTime(data.predictions?.km5):'24:30','5 km 预测']];
  getRunEl('metrics').innerHTML=stats.map(([v,k])=>'<div><b>'+esc(v).replace(/ (km|次)$/,'<span>$1</span>')+'</b><small>'+k+'</small></div>').join('');
  const buttons=getRunEl('dates');buttons.replaceChildren();

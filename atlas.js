@@ -1,7 +1,7 @@
 /* A small Web Mercator map with ordinary XYZ raster tiles. */
 function atlas(host,{center=[29.78,121.64],zoom=13,markers=[],points=[],localMap=false,cartoLight=false,createMarker=null,onPick=null,onMarker=null}={}){
  const layer=document.createElement('div'),credit=document.createElement('a'),tools=document.createElement('div');
- Object.assign(host.style,{position:'relative',overflow:'hidden',background:cartoLight?'var(--paper)':'#263237',touchAction:'none'});
+ Object.assign(host.style,{position:'relative',overflow:'hidden',background:cartoLight?'var(--paper)':'#eaf4eb',touchAction:'none'});
  host.replaceChildren(layer,tools,credit);
  Object.assign(layer.style,{position:'absolute',inset:0,overflow:'hidden'});
  Object.assign(credit.style,{position:'absolute',bottom:'0',right:'0',background:'#fff',color:'#222',font:'11px Arial',padding:'2px'});
@@ -39,7 +39,7 @@ function atlas(host,{center=[29.78,121.64],zoom=13,markers=[],points=[],localMap
  }}
  const pixel=p=>{const [x,y]=world(p);return [x*size-x0,y*size-y0]};
  if(points.length){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 '+w+' '+h);Object.assign(svg.style,{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'});
- const route=document.createElementNS(svg.namespaceURI,'polyline');route.setAttribute('points',points.map(p=>pixel(p).join(',')).join(' '));route.setAttribute('fill','none');route.setAttribute('stroke','#d98524');route.setAttribute('stroke-width','4');svg.append(route);fragment.append(svg)}
+ const route=document.createElementNS(svg.namespaceURI,'polyline');route.setAttribute('points',points.map(p=>pixel(p).join(',')).join(' '));route.setAttribute('fill','none');route.setAttribute('stroke','#c74429');route.setAttribute('stroke-width','4');svg.append(route);fragment.append(svg)}
  if(localMap&&window.runLabels){
  const occupied=[],names=new Set();
  for(const [wx,wy,name,minZoom] of window.runLabels){
@@ -57,7 +57,7 @@ function atlas(host,{center=[29.78,121.64],zoom=13,markers=[],points=[],localMap
  if(createMarker){
  const marker=createMarker(m);marker.style.left=x+'px';marker.style.top=y+'px';marker.onclick=()=>onMarker?.(m);fragment.append(marker);continue;
  }
- const b=document.createElement('button');b.type='button';b.textContent='● '+m.name;Object.assign(b.style,{position:'absolute',top:y+'px',left:x+'px',transform:'translate(-50%,-50%)',whiteSpace:'nowrap',borderRadius:'16px',border:'1px solid #705a33',background:'#f6d596',color:'#221e16'});b.onclick=()=>onMarker?.(m);fragment.append(b)}
+ const b=document.createElement('button');b.type='button';b.textContent='● '+m.name;Object.assign(b.style,{position:'absolute',top:y+'px',left:x+'px',transform:'translate(-50%,-50%)',whiteSpace:'nowrap',borderRadius:'16px',border:'1px solid #fff',background:'#086c60',color:'white'});b.onclick=()=>onMarker?.(m);fragment.append(b)}
  layer.replaceChildren(fragment);
  }
  host.onpointerdown=e=>{if(e.target.closest('button,a'))return;drag=[e.clientX,e.clientY,cx,cy];host.setPointerCapture(e.pointerId)};
@@ -69,11 +69,21 @@ function atlas(host,{center=[29.78,121.64],zoom=13,markers=[],points=[],localMap
 }
 /* Draw cached regional cartography at exactly the route's Web Mercator scale. */
 function localMapLayers(width,height,scale,left,top){
- const region=window.previewRegion;
- if(region && !window.runTiles){
-  const side=scale/2**region.zoom;
-  const visible=region.tiles.some(([x,y])=>x*side+side>left*scale && x*side<left*scale+width && y*side+side>top*scale && y*side<top*scale+height);
-  return visible?[{src:"route-region.webp",side:region.span*side,x:region.x*side-left*scale,y:region.y*side-top*scale}]:[];
+ if(window.previewTiles){
+  const layers=[];
+  const detail=Math.log2(scale/256);
+  for(const z of [11,13,14]){
+   if(z>11 && z>detail+.8)continue;
+   const n=2**z,side=scale/n;
+   for(let x=Math.floor(left*n);x<=Math.floor((left+width/scale)*n);x++){
+    for(let y=Math.floor(top*n);y<=Math.floor((top+height/scale)*n);y++){
+     if(window.previewTiles.has(z+'/'+x+'/'+y)){
+      layers.push({src:'route-map/'+z+'-'+x+'-'+y+'.svg',side,x:(x/n-left)*scale,y:(y/n-top)*scale});
+     }
+    }
+   }
+  }
+  return layers;
  }
  const result=[];
  for(const [key,bytes] of Object.entries(window.runTiles||{})){
